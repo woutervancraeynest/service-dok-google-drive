@@ -1,11 +1,11 @@
 # service-dok-google-drive
 
-Dok MCP service for managing a project-scoped Google Drive workspace and Google Docs documents.
+Dok MCP service for managing a project-scoped Google Drive workspace, Google Docs documents and Google Sheets spreadsheets.
 
 ## Architecture
 
 ```text
-Dok Agent -> Dok MCP proxy -> This service -> Google Drive API / Google Docs API
+Dok Agent -> Dok MCP proxy -> This service -> Google Drive API / Google Docs API / Google Sheets API
 ```
 
 Each project configures one Google Drive folder through `root_folder_id`. The service permits agents to manage files and descendant folders inside that subtree. Sharing, permissions, ownership, and public links are deliberately not exposed as tools and remain human-only.
@@ -63,5 +63,14 @@ The service does not manage Google Drive sharing or permissions. Humans must per
 - `google_analyze_document_tables`
 - `google_inspect_document_tables`
 - `google_update_table_cell`
+- `google_create_spreadsheet`
+- `google_read_spreadsheet`
+- `google_update_cells`
+- `google_append_rows`
+- `google_format_range`
+- `google_modify_sheet_structure`
+- `google_manage_sheet_tabs`
+- `google_set_data_validation`
+- `google_sort_range`
 
-See `SERVICE_SPEC.md` for table cell editing examples.
+See `SERVICE_SPEC.md` for table cell editing and spreadsheet examples.

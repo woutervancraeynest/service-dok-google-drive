@@ -196,10 +196,10 @@ RSpec.describe GoogleWorkspace::Client do
     end
 
     it "rejects non-downloadable Workspace types" do
-      sheet = drive_file("sheet", "Budget", "application/vnd.google-apps.spreadsheet", parents: ["root"])
-      drive.add_file(sheet)
+      slides = drive_file("slides", "Pitch", "application/vnd.google-apps.presentation", parents: ["root"])
+      drive.add_file(slides)
 
-      expect { client.read_file(file_id: "sheet") }
+      expect { client.read_file(file_id: "slides") }
         .to raise_error(GoogleWorkspace::ConfigurationError, /google_export_file/)
     end
 

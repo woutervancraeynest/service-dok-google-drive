@@ -14,10 +14,12 @@ Configure the published service with this OAuth configuration:
 provider: google
 authorize_url: https://accounts.google.com/o/oauth2/v2/auth
 token_url: https://oauth2.googleapis.com/token
-scope: https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/documents
+scope: https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/documents https://www.googleapis.com/auth/spreadsheets
 ```
 
 Note: The `drive` scope (not `drive.file`) is required because agents manage pre-existing files in a user-selected folder. Folder-scope enforcement happens in the service, not via OAuth scopes.
+
+The Sheets API also accepts the `drive` scope, so existing connections keep working; new connections should still grant `spreadsheets`. Enable the Google Sheets API in the Google Cloud project.
 
 For local development, use the local Dok callback URL configured by the Rails app.
 

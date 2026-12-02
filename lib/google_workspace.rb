@@ -8,6 +8,7 @@ require "time"
 require "uri"
 require_relative "doc_tables"
 require_relative "doc_table_cells"
+require_relative "google_sheets"
 
 module GoogleWorkspace
   # C1: drive.file only covers files the app created or user selected via Picker.
@@ -25,6 +26,10 @@ module GoogleWorkspace
   MAX_RETRIES = 2
   MAX_APPEND_ATTEMPTS = 2
   MAX_INSPECT_TABLES = 50
+  DEFAULT_EXPORT_MIME_TYPES = {
+    DOCUMENT_MIME_TYPE => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    SPREADSHEET_MIME_TYPE => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  }.freeze
   FILE_FIELDS = "id,name,mimeType,parents,trashed,webViewLink,modifiedTime,size,shortcutDetails(targetId,targetMimeType),driveId".freeze
 
   class Error < StandardError; end
@@ -64,6 +69,8 @@ module GoogleWorkspace
   end
 
   class Client
+    include Sheets
+
     attr_reader :root_folder_id
 
     def self.from_context(context)
@@ -72,7 +79,7 @@ module GoogleWorkspace
       new(configuration:, oauth_tokens:)
     end
 
-    def initialize(configuration:, oauth_tokens:, drive_service: nil, docs_service: nil)
+    def initialize(configuration:, oauth_tokens:, drive_service: nil, docs_service: nil, sheets_service: nil)
       @configuration = stringify_keys(configuration)
       @oauth_tokens = stringify_keys(oauth_tokens)
       @root_folder_id = extract_folder_id(@configuration["root_folder_id"] || @configuration["root_folder_url"])
@@ -80,6 +87,7 @@ module GoogleWorkspace
 
       @drive = drive_service || build_drive_service
       @docs = docs_service || build_docs_service
+      @sheets = sheets_service
       @scope_cache = {} # H1: cache within_root? results per Client instance
     end
 
@@ -160,8 +168,9 @@ module GoogleWorkspace
       end
       # H6: reuse already-validated file, don't re-resolve
       return read_document_internal(file) if file.mime_type == DOCUMENT_MIME_TYPE
+      return read_spreadsheet_internal(file) if file.mime_type == SPREADSHEET_MIME_TYPE
 
-      # H5: non-Docs Workspace types (Sheets, Slides, etc.) can't be downloaded directly
+      # H5: other Workspace types (Slides, Forms, etc.) can't be downloaded directly
       if file.mime_type.to_s.start_with?(WORKSPACE_MIME_PREFIX)
         raise ConfigurationError,
           "#{file.name} is a Google Workspace file (#{file.mime_type}). " \
@@ -236,8 +245,8 @@ module GoogleWorkspace
     def create_document_from_template(template_file_id:, name:, parent_id: nil)
       name = required_name(name)
       template = resolve_file_in_scope!(template_file_id)
-      unless template.mime_type == DOCUMENT_MIME_TYPE
-        raise ConfigurationError, "The template must be a Google Docs document."
+      unless [DOCUMENT_MIME_TYPE, SPREADSHEET_MIME_TYPE].include?(template.mime_type)
+        raise ConfigurationError, "The template must be a Google Docs document or a Google Sheets spreadsheet."
       end
 
       parent_id = parent_id.to_s.strip
@@ -336,8 +345,10 @@ module GoogleWorkspace
       { id: file.id, name: file.name, deleted: true }
     end
 
-    def export_file(file_id:, mime_type:)
+    def export_file(file_id:, mime_type: nil)
       file = resolve_file_in_scope!(file_id)
+      mime_type = mime_type.to_s.strip
+      mime_type = DEFAULT_EXPORT_MIME_TYPES.fetch(file.mime_type, "application/pdf") if mime_type.empty?
       exported = StringIO.new
       api_call { @drive.export_file(file.id, mime_type, download_dest: exported) }
       content = exported.string
@@ -759,7 +770,7 @@ module GoogleWorkspace
       Google::Auth::UserRefreshCredentials.new(
         client_id: client_id,
         client_secret: client_secret,
-        scope: [DRIVE_SCOPE, DOCS_SCOPE],
+        scope: [DRIVE_SCOPE, DOCS_SCOPE, SHEETS_SCOPE],
         refresh_token: refresh_token,
         access_token: @oauth_tokens["access_token"],
         expires_at: token_expiry

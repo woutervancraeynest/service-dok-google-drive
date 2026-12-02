@@ -6,6 +6,7 @@ gem "puma", "~> 6.4"
 gem "googleauth", "~> 1.15"
 gem "google-apis-drive_v3"
 gem "google-apis-docs_v1"
+gem "google-apis-sheets_v4"
 
 group :development, :test do
   gem "rspec", "~> 3.13"

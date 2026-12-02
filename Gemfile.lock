@@ -31,6 +31,8 @@ GEM
       google-apis-core (>= 0.15.0, < 2.a)
     google-apis-drive_v3 (0.87.0)
       google-apis-core (>= 0.15.0, < 2.a)
+    google-apis-sheets_v4 (0.51.0)
+      google-apis-core (>= 0.15.0, < 2.a)
     google-cloud-env (2.4.0)
       base64 (~> 0.2)
       faraday (>= 1.0, < 3.a)
@@ -117,6 +119,7 @@ PLATFORMS
 DEPENDENCIES
   google-apis-docs_v1
   google-apis-drive_v3
+  google-apis-sheets_v4
   googleauth (~> 1.15)
   puma (~> 6.4)
   rack-test (~> 2.1)

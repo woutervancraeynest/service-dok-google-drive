@@ -95,6 +95,23 @@ RSpec.describe DokService do
       expect(JSON.parse(last_response.body)["status"]).to eq("would_update")
     end
 
+    it "dispatches google_update_cells" do
+      client = instance_double(GoogleWorkspace::Client)
+      allow(GoogleWorkspace::Client).to receive(:from_context).and_return(client)
+      allow(client).to receive(:update_cells).and_return({ status: "updated" })
+
+      call_tool("google_update_cells", params: {
+        "file_id" => "sheet1", "range" => "'Offerte'!A3", "values" => [["Werk", 2, "=B3*21%"]],
+        "required_revision_id" => "r-0123456789ab", "replace_existing" => true
+      })
+
+      expect(client).to have_received(:update_cells).with(
+        file_id: "sheet1", range: "'Offerte'!A3", sheet: nil, values: [["Werk", 2, "=B3*21%"]],
+        required_revision_id: "r-0123456789ab", replace_existing: true, dry_run: false
+      )
+      expect(JSON.parse(last_response.body)["status"]).to eq("updated")
+    end
+
     it "lists every dispatched tool in the manifest" do
       manifest = JSON.parse(File.read(File.expand_path("../manifest.json", __dir__)))
 

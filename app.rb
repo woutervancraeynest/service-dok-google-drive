@@ -5,6 +5,7 @@ require_relative "lib/service"
 require_relative "lib/google_workspace"
 require_relative "lib/tools/concerns/google_auth"
 require_relative "lib/tools/google_drive_tools"
+require_relative "lib/tools/google_sheets_tools"
 
 class DokService < Sinatra::Base
   TOOLS = {
@@ -22,7 +23,16 @@ class DokService < Sinatra::Base
     "google_append_table_row" => Tools::AppendTableRow,
     "google_analyze_document_tables" => Tools::AnalyzeDocumentTables,
     "google_inspect_document_tables" => Tools::InspectDocumentTables,
-    "google_update_table_cell" => Tools::UpdateTableCell
+    "google_update_table_cell" => Tools::UpdateTableCell,
+    "google_create_spreadsheet" => Tools::CreateSpreadsheet,
+    "google_read_spreadsheet" => Tools::ReadSpreadsheet,
+    "google_update_cells" => Tools::UpdateCells,
+    "google_append_rows" => Tools::AppendRows,
+    "google_format_range" => Tools::FormatRange,
+    "google_modify_sheet_structure" => Tools::ModifySheetStructure,
+    "google_manage_sheet_tabs" => Tools::ManageSheetTabs,
+    "google_set_data_validation" => Tools::SetDataValidation,
+    "google_sort_range" => Tools::SortRange
   }.freeze
 
   set :show_exceptions, false

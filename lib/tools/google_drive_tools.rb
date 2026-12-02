@@ -112,13 +112,11 @@ module Tools
   class ExportFile
     extend GoogleAuth
 
-    DEFAULT_MIME_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-
     def self.call(params:, context:)
       with_google_client(context) do |client|
         client.export_file(
           file_id: params["file_id"],
-          mime_type: params.fetch("mime_type", DEFAULT_MIME_TYPE)
+          mime_type: params["mime_type"]
         )
       end
     end

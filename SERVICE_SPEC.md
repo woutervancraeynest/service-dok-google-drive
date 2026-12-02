@@ -6,7 +6,7 @@ This service follows the Dok Service contract in `docker/service-template/SERVIC
 
 The service expects Google OAuth tokens in `context.oauth_tokens` and platform-level OAuth client credentials in `OAUTH_CLIENT_ID` and `OAUTH_CLIENT_SECRET`.
 
-Required Google capabilities are Drive file access and Google Docs editing. The Dok platform owns token storage and the service uses the refresh token when an access token expires.
+Required Google capabilities are Drive file access, Google Docs editing and Google Sheets editing. The Dok platform owns token storage and the service uses the refresh token when an access token expires.
 
 ## Project folder
 
@@ -145,3 +145,61 @@ Or use `"cell_selector": { "cell_id": "t.0/4/1/0" }` from the inspection.
 | `verification_failed` | Written, but verification found a problem (see `verification`). Also returned (with `revision_id: null`) when the document cannot be re-read after the write. `written` is `"unknown"` when the outcome is unclear, e.g. a concurrent edit or a failed write response followed by a failed re-read. | yes / unknown |
 
 Inserted text inherits the formatting at the insertion point. When a grey Word placeholder is replaced, check the formatting in the document.
+
+## Spreadsheets
+
+Google Sheets tools address cells with tab names and A1 notation (`'Offerte'!B2:D10`, `C:C`, `5:20`). The service resolves tabs to sheet IDs and computes all grid indices; agents never pass them. When a spreadsheet has several tabs, the tab must be named, either in the range or with `sheet`.
+
+### Revisions
+
+The Sheets API has no `writeControl`. The Drive file `version`, which Google increments on every change, serves as `revision_id`, with the usual short `revision_token`. Every write tool except `google_append_rows` requires `required_revision_id`; it is compared right before the write. A small window between the check and the write remains. After a write the service waits briefly until Drive reports the new version and returns it.
+
+### Values and formulas
+
+`google_update_cells` and `google_append_rows` write with `USER_ENTERED`: strings starting with `=` are formulas and text is parsed as the user would type it in the spreadsheet locale. `null` leaves a cell untouched and `""` clears it. Formulas use English function names and the locale's argument separator (`;` for `nl_BE`):
+
+```json
+{
+  "tool": "google_update_cells",
+  "params": {
+    "file_id": "SHEET_ID",
+    "range": "'Offerte'!A2",
+    "values": [
+      ["Werkuren", 8, 55, "=B2*C2"],
+      ["Materiaal", 1, 120, "=B3*C3"],
+      [null, null, "Subtotaal", "=SUM(D2:D3)"],
+      [null, null, "BTW 21%", "=ROUND(D4*21%;2)"],
+      [null, null, "Totaal", "=D4+D5"]
+    ],
+    "required_revision_id": "r-3fa9c01b7d2e"
+  }
+}
+```
+
+`IMPORTRANGE`, `IMPORTDATA`, `IMPORTXML`, `IMPORTHTML`, `IMPORTFEED` and `IMAGE` are rejected: they would read spreadsheets outside the project folder or send data to external hosts.
+
+Cells with different content are only overwritten with `replace_existing: true`. The service grows the tab when the values do not fit, then reads the range back and returns `verification`, `formula_errors` (`#ERROR!`, `#NAME?`, a formula stored as text, ...) and the displayed values.
+
+| Status | Meaning | Written |
+| --- | --- | --- |
+| `updated` / `appended` | Values written and verified. | yes |
+| `would_update` / `would_append` / `would_modify` | Dry run. | no |
+| `cells_not_empty` | Target cells hold other content; `cells` lists them. | no |
+| `duplicate` | Every appended row matched the dedup rule. | no |
+| `revision_conflict` | The spreadsheet changed since it was read. | no |
+| `write_failed` | Google rejected the write; `message` holds its error. | no (`written: true` only if the grid was already expanded) |
+| `verification_failed` | Written, but some cells differ; see `verification.mismatches`. | yes |
+| `formatted` / `modified` / `validation_set` / `validation_cleared` / `sorted` | Batch applied. | yes |
+
+### Formatting, structure and tabs
+
+- `google_format_range` takes a list of specs. Only the options passed are changed (field masks are computed). Colours are hex values and number formats are presets (`currency_eur`, `number_2`, `integer`, `percent`, `percent_2`, `date`, `date_time`, `text`) or `{ "type", "pattern" }`.
+- `google_modify_sheet_structure` and `google_manage_sheet_tabs` take ordered operations applied as one atomic `batchUpdate`; each operation sees the result of the previous ones. Rows are 1-based numbers and columns are letters. A tab keeps at least one row and column, and the last tab cannot be deleted.
+- `google_set_data_validation` sets dropdowns (`list`, `list_from_range`), checkboxes, date and number rules, or clears them.
+- `google_sort_range` sorts a range by up to five columns, optionally keeping a header row.
+
+`google_append_rows` writes below the last row that displays content. Formulas that display nothing, such as `=IF(B5="";"";B5*C5)` in a template, do not count as content, but they are never overwritten: pass `null` for those columns, otherwise the result is `cells_not_empty`.
+
+When Drive does not report a new version shortly after a write, the result carries a `warnings` entry; read the spreadsheet again before the next write.
+
+Batch updates are sent once without automatic retries, because retrying a non-idempotent change such as inserting rows could apply it twice.
